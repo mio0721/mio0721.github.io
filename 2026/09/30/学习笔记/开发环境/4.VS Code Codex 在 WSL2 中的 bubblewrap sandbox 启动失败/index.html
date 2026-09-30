@@ -1,0 +1,450 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="dark"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败 | mio's blog</title><meta name="author" content="mio"><meta name="copyright" content="mio"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#0d0d0d"><meta name="description" content="解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败最近在 Windows、WSL2 和 VS Code Remote WSL 环境中使用 Codex 时，遇到了一个比较特殊的 sandbox 启动问题：即使项目位于 Linux 文件系统，Codex 仍然会因为 &#x2F;mnt&#x2F;wslg&#x2F;distro 而拒绝执行命令。 最简单的 pwd 也会在真正执行前失">
+<meta property="og:type" content="article">
+<meta property="og:title" content="解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败">
+<meta property="og:url" content="https://mio0721.github.io/2026/09/30/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/4.VS%20Code%20Codex%20%E5%9C%A8%20WSL2%20%E4%B8%AD%E7%9A%84%20bubblewrap%20sandbox%20%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5/index.html">
+<meta property="og:site_name" content="mio&#39;s blog">
+<meta property="og:description" content="解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败最近在 Windows、WSL2 和 VS Code Remote WSL 环境中使用 Codex 时，遇到了一个比较特殊的 sandbox 启动问题：即使项目位于 Linux 文件系统，Codex 仍然会因为 &#x2F;mnt&#x2F;wslg&#x2F;distro 而拒绝执行命令。 最简单的 pwd 也会在真正执行前失">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://mio0721.github.io/img/Tiara.png">
+<meta property="article:published_time" content="2026-09-30T10:54:00.000Z">
+<meta property="article:modified_time" content="2026-09-30T11:06:00.000Z">
+<meta property="article:author" content="mio">
+<meta property="article:tag" content="Codex">
+<meta property="article:tag" content="Sandbox">
+<meta property="article:tag" content="VS Code">
+<meta property="article:tag" content="WSL2">
+<meta property="article:tag" content="WSLg">
+<meta property="article:tag" content="Windows">
+<meta property="article:tag" content="bubblewrap">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://mio0721.github.io/img/Tiara.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败",
+  "url": "https://mio0721.github.io/2026/09/30/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/4.VS%20Code%20Codex%20%E5%9C%A8%20WSL2%20%E4%B8%AD%E7%9A%84%20bubblewrap%20sandbox%20%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5/",
+  "image": "https://mio0721.github.io/img/Tiara.png",
+  "datePublished": "2026-09-30T10:54:00.000Z",
+  "dateModified": "2026-09-30T11:06:00.000Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "mio",
+      "url": "https://mio0721.github.io"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/img/favicon.svg"><link rel="canonical" href="https://mio0721.github.io/2026/09/30/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/4.VS%20Code%20Codex%20%E5%9C%A8%20WSL2%20%E4%B8%AD%E7%9A%84%20bubblewrap%20sandbox%20%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/css/index.css?v=5.7.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        const data = { value }
+
+        if (ttl != null) {
+          data.expiry = Date.now() + ttl * 86400000
+        }
+
+        localStorage.setItem(key, JSON.stringify(data))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return
+
+        try {
+          const data = JSON.parse(itemStr)
+
+          if (data.expiry && Date.now() > data.expiry) {
+            localStorage.removeItem(key)
+            return
+          }
+
+          return data.value
+        } catch {
+          localStorage.removeItem(key)
+        }
+      }
+    }
+
+    const scriptCache = new Map()
+    const cssCache = new Map()
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => {
+        if (scriptCache.has(url)) {
+          return scriptCache.get(url)
+        }
+
+        const promise = new Promise((resolve, reject) => {
+          const script = document.createElement('script')
+
+          script.src = url
+          script.async = true
+
+          for (const key in attr) {
+            script.setAttribute(key, attr[key])
+          }
+
+          script.onload = resolve
+          script.onerror = reject
+
+          document.head.appendChild(script)
+        })
+
+        scriptCache.set(url, promise)
+
+        return promise
+      },
+      getCSS: (url, id) => {
+        if (cssCache.has(url)) {
+          return cssCache.get(url)
+        }
+
+        const promise = new Promise((resolve, reject) => {
+          const link = document.createElement('link')
+
+          link.rel = 'stylesheet'
+          link.href = url
+
+          if (id) {
+            link.id = id
+          }
+
+          link.onload = resolve
+          link.onerror = reject
+
+          document.head.appendChild(link)
+        })
+
+        cssCache.set(url, promise)
+
+        return promise
+      },
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const metaThemeColor = document.querySelector('meta[name="theme-color"]')
+      const activateDarkMode = () => {
+        document.documentElement.dataset.theme = 'dark'
+        if (metaThemeColor !== null) {
+          metaThemeColor.setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.dataset.theme = 'light'
+        if (metaThemeColor !== null) {
+          metaThemeColor.setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          const mediaQueryDark = window.matchMedia('(prefers-color-scheme: dark)')
+          const mediaQueryLight = window.matchMedia('(prefers-color-scheme: light)')
+
+          if (theme === undefined) {
+            if (mediaQueryLight.matches) activateLightMode()
+            else if (mediaQueryDark.matches) activateDarkMode()
+            else {
+              const hour = new Date().getHours()
+              const start = 6
+              const end = 18
+              const isNight =
+                start < end
+                    ? hour < start || hour >= end
+                    : hour >= start || hour < end
+              isNight ? activateDarkMode() : activateLightMode()
+            }
+            mediaQueryDark.addEventListener('change', e => {
+              if (saveToLocal.get('theme') === undefined) {
+                e.matches ? activateDarkMode() : activateLightMode()
+              }
+            })
+          } else {
+            theme === 'light' ? activateLightMode() : activateDarkMode()
+          }
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/',
+  algolia: undefined,
+  localSearch: {"path":"/search.json","preload":false,"top_n_per_article":1,"unescape":false,"pagination":{"enable":false,"hitsPerPage":8},"languages":{"hits_empty":"未找到符合您查询的内容：${query}","hits_stats":"共找到 ${hits} 篇文章"}},
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.13.0/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: true
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败',
+  isHighlightShrink: false,
+  isToc: false,
+  pageType: 'post',
+  // 供自定义背景脚本判断：文章头图优先于封面，两者都没有时才随机。
+  postTopImg: "",
+  postCover: ""
+}</script><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css"><link rel="stylesheet" href="/css/custom.css?v=20260908-1"><meta name="generator" content="Hexo 8.1.2"></head><body><div class="bg-animation" id="web_bg" style="background-image: url(/img/home-bg/home-bg.png);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="/img/Tiara.png" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">51</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">152</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">9</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-user"></i><span> 关于</span></a></div><div class="menus_item"><a class="site-page" href="/logs/"><i class="fa-fw fas fa-pen-to-square"></i><span> 日志</span></a></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fas fa-link"></i><span> 链接</span></a></div><div class="menus_item"><a class="site-page" href="https://mio0721.github.io/profile/"><i class="fa-fw fas fa-graduation-cap"></i><span> 学术</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg" id="page-header"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><span class="site-name">mio's blog</span></a><a class="nav-page-title" href="/"><span class="site-name">解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 主页</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-folder-open"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/about/"><i class="fa-fw fas fa-user"></i><span> 关于</span></a></div><div class="menus_item"><a class="site-page" href="/logs/"><i class="fa-fw fas fa-pen-to-square"></i><span> 日志</span></a></div><div class="menus_item"><a class="site-page" href="/links/"><i class="fa-fw fas fa-link"></i><span> 链接</span></a></div><div class="menus_item"><a class="site-page" href="https://mio0721.github.io/profile/"><i class="fa-fw fas fa-graduation-cap"></i><span> 学术</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-09-30T10:54:00.000Z" title="发表于 2026-09-30 18:54:00">2026-09-30</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-09-30T11:06:00.000Z" title="更新于 2026-09-30 19:06:00">2026-09-30</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/">学习笔记</a><i class="fas fa-angle-right post-meta-separator"></i><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/">开发环境</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout hide-aside" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><h1 id="解决-VS-Code-Codex-在-WSL2-中的-bubblewrap-sandbox-启动失败"><a href="#解决-VS-Code-Codex-在-WSL2-中的-bubblewrap-sandbox-启动失败" class="headerlink" title="解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败"></a>解决 VS Code Codex 在 WSL2 中的 bubblewrap sandbox 启动失败</h1><p>最近在 Windows、WSL2 和 VS Code Remote WSL 环境中使用 Codex 时，遇到了一个比较特殊的 sandbox 启动问题：即使项目位于 Linux 文件系统，Codex 仍然会因为 <code>/mnt/wslg/distro</code> 而拒绝执行命令。</p>
+<p>最简单的 <code>pwd</code> 也会在真正执行前失败，并显示类似错误：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">error building bubblewrap command:</span><br><span class="line">app-server socket directory has an unsupported host mount at /mnt/wslg/distro;</span><br><span class="line">remove the bind-mount alias or nested mount before starting the sandbox</span><br></pre></td></tr></table></figure>
+
+<p>在当前环境中，最终通过暂时关闭 WSLg 的 Linux GUI 支持解决了问题。本文记录完整的判断过程、配置方法和这一方案带来的影响。</p>
+<blockquote>
+<p>这是一种针对特定环境的临时解决办法。它会关闭 WSLg，建议先完成文中的检查，再决定是否采用。</p>
+</blockquote>
+<hr>
+<h2 id="1-问题现象"><a href="#1-问题现象" class="headerlink" title="1. 问题现象"></a>1. 问题现象</h2><p>开发环境的基本组成如下：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">Windows</span><br><span class="line">└── WSL2</span><br><span class="line">    └── Ubuntu</span><br><span class="line">        └── VS Code Remote WSL</span><br><span class="line">            └── Codex</span><br></pre></td></tr></table></figure>
+
+<p>项目已经存放在 WSL 的 Linux 文件系统中：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/home/&lt;username&gt;/projects/example-project</span><br></pre></td></tr></table></figure>
+
+<p>而不是 Windows 挂载目录：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">/mnt/c</span><br><span class="line">/mnt/d</span><br></pre></td></tr></table></figure>
+
+<p>但通过 Codex 执行下面的命令时：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">pwd</span></span><br></pre></td></tr></table></figure>
+
+<p>sandbox 仍然无法启动，错误始终指向：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">/mnt/wslg/distro</span><br></pre></td></tr></table></figure>
+
+<p>值得注意的是，直接测试 <code>bubblewrap</code> 本身并没有发现异常。因此问题不一定来自 <code>bubblewrap</code> 可执行程序，更可能发生在 Codex 构造 sandbox 命令、检查挂载关系的阶段。</p>
+<hr>
+<h2 id="2-先排除工作目录问题"><a href="#2-先排除工作目录问题" class="headerlink" title="2. 先排除工作目录问题"></a>2. 先排除工作目录问题</h2><p>遇到 WSL sandbox 问题时，首先应该确认两件事：</p>
+<ol>
+<li>VS Code 是否真正连接到了 WSL；</li>
+<li>项目是否位于 Linux 文件系统，而不是 <code>/mnt/c</code> 等 Windows 挂载目录。</li>
+</ol>
+<p>可以从 WSL 终端进入项目并启动 VS Code：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cd</span> /home/&lt;username&gt;/projects/example-project</span><br><span class="line">code .</span><br></pre></td></tr></table></figure>
+
+<p>打开后，VS Code 左下角应显示类似内容：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">WSL: Ubuntu</span><br></pre></td></tr></table></figure>
+
+<p>如果项目位于 <code>/mnt/c/...</code>，可以先把它复制或克隆到 <code>/home/&lt;username&gt;/...</code> 下再测试。Windows 挂载目录与 Linux 原生文件系统在权限、符号链接和挂载关系上存在差异，排查 sandbox 问题时应先避开这一变量。</p>
+<p>本次问题中，项目原本就在 <code>/home/...</code>，因此工作目录并不是根因。</p>
+<hr>
+<h2 id="3-检查-WSL-是否正常运行"><a href="#3-检查-WSL-是否正常运行" class="headerlink" title="3. 检查 WSL 是否正常运行"></a>3. 检查 WSL 是否正常运行</h2><p>在 PowerShell 中查看 WSL 版本：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">--version</span></span><br></pre></td></tr></table></figure>
+
+<p>再查看发行版状态：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">-l</span> <span class="literal">-v</span></span><br></pre></td></tr></table></figure>
+
+<p>输出应能确认目标发行版运行在 WSL2，例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">NAME       STATE      VERSION</span><br><span class="line">Ubuntu     Running    2</span><br></pre></td></tr></table></figure>
+
+<p>如果希望更新 WSL，也可以尝试：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">--update</span></span><br></pre></td></tr></table></figure>
+
+<p>不过，WSL 更新失败和 sandbox 报错不一定属于同一个问题。若错误信息持续明确指向 <code>/mnt/wslg/distro</code>，更重要的是继续检查 WSLg 的挂载结构，而不是把所有现象都归因于 WSL 版本。</p>
+<hr>
+<h2 id="4-mnt-wslg-distro-从哪里来"><a href="#4-mnt-wslg-distro-从哪里来" class="headerlink" title="4. /mnt/wslg/distro 从哪里来"></a>4. <code>/mnt/wslg/distro</code> 从哪里来</h2><p>WSLg 为 WSL 中的 Linux GUI 应用提供图形、音频和剪贴板等集成功能，并会建立自己的挂载结构，其中包括：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">/mnt/wslg</span><br><span class="line">/mnt/wslg/distro</span><br></pre></td></tr></table></figure>
+
+<p>它们不是项目目录，也不是手动挂载的 Windows 磁盘。即便 workspace 位于 <code>/home/...</code>，sandbox 在检查整个挂载拓扑时仍然可能看到这些路径。</p>
+<p>本次故障可以概括为：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line">VS Code</span><br><span class="line">  ↓</span><br><span class="line">Codex</span><br><span class="line">  ↓</span><br><span class="line">准备 bubblewrap sandbox</span><br><span class="line">  ↓</span><br><span class="line">检查 Linux 挂载拓扑</span><br><span class="line">  ↓</span><br><span class="line">发现 /mnt/wslg/distro</span><br><span class="line">  ↓</span><br><span class="line">将其判断为不支持的 host mount 或 nested mount</span><br><span class="line">  ↓</span><br><span class="line">sandbox 创建失败</span><br></pre></td></tr></table></figure>
+
+<p>这也解释了为什么直接运行 <code>bubblewrap</code> 没有问题，而通过 Codex 执行普通命令仍会失败：命令尚未开始执行，前置的 sandbox 构造过程就已经中止。</p>
+<hr>
+<h2 id="5-临时关闭-WSLg"><a href="#5-临时关闭-WSLg" class="headerlink" title="5. 临时关闭 WSLg"></a>5. 临时关闭 WSLg</h2><p>在当前环境中有效的解决方式，是暂时关闭 WSLg 的 GUI Application 支持。</p>
+<p>在 PowerShell 中打开 Windows 用户目录下的 <code>.wslconfig</code>：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">notepad <span class="variable">$env:USERPROFILE</span>\.wslconfig</span><br></pre></td></tr></table></figure>
+
+<p>加入以下配置：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">[wsl2]</span></span><br><span class="line"><span class="attr">guiApplications</span>=<span class="literal">false</span></span><br></pre></td></tr></table></figure>
+
+<p>如果文件中已经存在 <code>[wsl2]</code>，应把配置追加到现有区段中，不要重复创建同名区段。例如：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">[wsl2]</span></span><br><span class="line"><span class="attr">memory</span>=<span class="number">16</span>GB</span><br><span class="line"><span class="attr">processors</span>=<span class="number">8</span></span><br><span class="line"><span class="attr">guiApplications</span>=<span class="literal">false</span></span><br><span class="line"></span><br><span class="line"><span class="section">[experimental]</span></span><br><span class="line"><span class="attr">autoMemoryReclaim</span>=gradual</span><br></pre></td></tr></table></figure>
+
+<p>其中内存和处理器配置仅作结构示例，并不是解决问题所必需的参数。</p>
+<h3 id="不要放进-experimental"><a href="#不要放进-experimental" class="headerlink" title="不要放进 [experimental]"></a>不要放进 <code>[experimental]</code></h3><p><code>guiApplications</code> 属于 <code>[wsl2]</code>，不能写在 <code>[experimental]</code> 下。下面这种写法是错误的：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">[experimental]</span></span><br><span class="line"><span class="attr">guiApplications</span>=<span class="literal">false</span></span><br></pre></td></tr></table></figure>
+
+<p>配置区段放错后，WSL 可能提示未知键。正确结构始终是：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">[wsl2]</span></span><br><span class="line"><span class="attr">guiApplications</span>=<span class="literal">false</span></span><br></pre></td></tr></table></figure>
+
+<hr>
+<h2 id="6-完整重启-WSL"><a href="#6-完整重启-WSL" class="headerlink" title="6. 完整重启 WSL"></a>6. 完整重启 WSL</h2><p>保存 <code>.wslconfig</code> 后，在 PowerShell 中关闭所有 WSL 实例：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">--shutdown</span></span><br></pre></td></tr></table></figure>
+
+<p>随后重新启动目标发行版：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">-d</span> Ubuntu</span><br></pre></td></tr></table></figure>
+
+<p>如果 WSL 启动后位于 <code>/mnt/c/Users/...</code>，通常只是继承了 PowerShell 的当前目录，并不代表发行版启动错误。执行下面的命令即可返回 Linux 用户目录：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cd</span> ~</span><br></pre></td></tr></table></figure>
+
+<p>然后从 WSL 内进入项目并重新打开 VS Code：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">cd</span> /home/&lt;username&gt;/projects/example-project</span><br><span class="line">code .</span><br></pre></td></tr></table></figure>
+
+<p>再次让 Codex 执行：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="built_in">pwd</span></span><br></pre></td></tr></table></figure>
+
+<p>在本次环境中，sandbox 此时已经可以正常创建，命令也恢复了执行。</p>
+<hr>
+<h2 id="7-关闭-WSLg-的影响"><a href="#7-关闭-WSLg-的影响" class="headerlink" title="7. 关闭 WSLg 的影响"></a>7. 关闭 WSLg 的影响</h2><p>这一配置并不是没有代价。关闭 WSLg 后，无法再直接从 WSL 中启动 Linux GUI 应用，例如：</p>
+<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">gedit</span><br><span class="line">nautilus</span><br><span class="line">xeyes</span><br></pre></td></tr></table></figure>
+
+<p>但大多数命令行开发工具通常不受影响，例如：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">Python</span><br><span class="line">Conda</span><br><span class="line">GCC / G++</span><br><span class="line">CMake</span><br><span class="line">Git</span><br><span class="line">Docker</span><br><span class="line">SSH</span><br><span class="line">VS Code Remote WSL</span><br></pre></td></tr></table></figure>
+
+<p>因此，对于主要采用“Windows 上运行 VS Code，WSL 提供 Linux 命令行环境”这一工作流的用户，这个临时方案通常仍然可用；如果日常依赖 Linux GUI 应用，则需要权衡影响。</p>
+<hr>
+<h2 id="8-如何恢复-WSLg"><a href="#8-如何恢复-WSLg" class="headerlink" title="8. 如何恢复 WSLg"></a>8. 如何恢复 WSLg</h2><p>如果后续相关兼容问题已经解决，或者需要重新使用 Linux GUI，只需删除：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="attr">guiApplications</span>=<span class="literal">false</span></span><br></pre></td></tr></table></figure>
+
+<p>也可以显式改为：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line"><span class="section">[wsl2]</span></span><br><span class="line"><span class="attr">guiApplications</span>=<span class="literal">true</span></span><br></pre></td></tr></table></figure>
+
+<p>然后再次执行：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">--shutdown</span></span><br></pre></td></tr></table></figure>
+
+<p>重新打开 WSL 后，WSLg 就会恢复。</p>
+<hr>
+<h2 id="9-排查思路总结"><a href="#9-排查思路总结" class="headerlink" title="9. 排查思路总结"></a>9. 排查思路总结</h2><p>如果错误中出现：</p>
+<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">unsupported host mount at /mnt/wslg/distro</span><br></pre></td></tr></table></figure>
+
+<p>可以按照下面的顺序排查：</p>
+<ol>
+<li>确认发行版运行在 WSL2；</li>
+<li>确认 VS Code 使用 Remote WSL 打开；</li>
+<li>确认项目位于 <code>/home/...</code>，而不是 <code>/mnt/c/...</code>；</li>
+<li>确认 <code>bubblewrap</code> 本身能够运行；</li>
+<li>完全关闭并重启 WSL 后复测；</li>
+<li>如果错误仍明确指向 <code>/mnt/wslg/distro</code>，再考虑临时关闭 WSLg。</li>
+</ol>
+<p>真正起作用的核心配置是：</p>
+<figure class="highlight ini"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># C:\Users\&lt;username&gt;\.wslconfig</span></span><br><span class="line"></span><br><span class="line"><span class="section">[wsl2]</span></span><br><span class="line"><span class="attr">guiApplications</span>=<span class="literal">false</span></span><br></pre></td></tr></table></figure>
+
+<p>保存后执行：</p>
+<figure class="highlight powershell"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">wsl <span class="literal">--shutdown</span></span><br></pre></td></tr></table></figure>
+
+<p>最后从 WSL 内重新运行 <code>code .</code>。在本次环境中，这套操作解决了 Codex 无法创建 bubblewrap sandbox 的问题。</p>
+<p>需要强调的是，问题的关键并不是 workspace 名称中出现了 <code>/home</code> 还是 <code>/mnt</code>，而是错误信息所指向的 WSLg 挂载关系。关闭 WSLg 是绕开该挂载结构的临时方法，不应在没有核对错误信息时作为通用修复步骤。</p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://mio0721.github.io">mio</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://mio0721.github.io/2026/09/30/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/4.VS%20Code%20Codex%20%E5%9C%A8%20WSL2%20%E4%B8%AD%E7%9A%84%20bubblewrap%20sandbox%20%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5/">https://mio0721.github.io/2026/09/30/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/4.VS%20Code%20Codex%20%E5%9C%A8%20WSL2%20%E4%B8%AD%E7%9A%84%20bubblewrap%20sandbox%20%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://mio0721.github.io" target="_blank">mio's blog</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/Windows/">Windows</a><a class="post-meta__tags" href="/tags/WSL2/">WSL2</a><a class="post-meta__tags" href="/tags/VS-Code/">VS Code</a><a class="post-meta__tags" href="/tags/Codex/">Codex</a><a class="post-meta__tags" href="/tags/WSLg/">WSLg</a><a class="post-meta__tags" href="/tags/bubblewrap/">bubblewrap</a><a class="post-meta__tags" href="/tags/Sandbox/">Sandbox</a></div><div class="post-share"><div class="social-share" data-image="/img/Tiara.png" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/2026/09/06/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/3.MySQL%20root%20%E5%AF%86%E7%A0%81%E9%87%8D%E7%BD%AE%E8%B8%A9%E5%9D%91/" title="MySQL root 密码重置踩坑"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">MySQL root 密码重置踩坑</div></div><div class="info-2"><div class="info-item-1">MySQL root 密码重置踩坑最近在 Windows 上安装 MySQL 9.7，MySQL Server 本身安装得很顺利： Text123MySQL Server 9.7.2Port: 3306Service: MySQL97  安装日志里也明确出现了： Text1ready for connections  说明数据库服务已经正常启动。 但真正登录时却一直报： Text12ERROR 1045 (28000): Access denied for user &#x27;root&#x27;@&#x27;localhost&#x27;(using password: YES)  一开始一直以为是 MySQL 服务、数据目录、权限或者认证方式出了问题。 最后发现，真正让我踩坑的是一个非常不起眼的东西：  *我的 root 密码末尾本身就包含一个 ASCII 单引号 &#39;。*  而单引号在 SQL 中又恰好用于表示字符串。  1. 最开始的现象使用 PowerShell 登录 MySQL： 1&amp; &quot;E:\Programs\MySQL\MySQL Ser...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/2026/08/31/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/Docker/1.Docker%20%E6%A0%B8%E5%BF%83%E6%A6%82%E5%BF%B5%E4%B8%8E%E5%9F%BA%E6%9C%AC%E6%93%8D%E4%BD%9C/" title="Docker 入门：核心概念与基本操作"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-08-31</div><div class="info-item-2">Docker 入门：核心概念与基本操作</div></div><div class="info-2"><div class="info-item-1">Docker 入门：核心概念与基本操作Docker 是一种容器化技术。它把程序、依赖和运行配置组织成可重复使用的环境，使同一个项目在开发电脑、测试环境和服务器上更容易保持一致。 一个 Python 项目可能依赖特定版本的 Python、系统动态库、第三方包和环境变量。直接换一台电脑运行时，常见问题包括版本不同、依赖缺失和配置不一致。Docker 的作用，就是把这些运行条件明确地描述并封装起来。 容器和虚拟机有什么区别传统虚拟机通常包含完整的客户操作系统和内核，而容器更接近一组经过隔离的进程。多个 Linux 容器通常共享宿主机内核，但拥有各自的文件系统视图、网络、环境变量和资源限制。    对比项 Docker 容器 虚拟机    操作系统内核 通常与宿主机共享 每台虚拟机包含自己的客户内核   启动速度 通常较快 通常较慢   资源占用 相对较小 相对较大   隔离方式 进程、文件系统和网络隔离 完整操作系统级虚拟化   常见用途 开发环境、服务部署 完整系统环境、强隔离场景   因此，容器不是一台缩小的虚拟机，也不只是一个文件夹。更准确的理解是： 1234567容器├── 隔...</div></div></div></a><a class="pagination-related" href="/2026/09/06/%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0/%E5%BC%80%E5%8F%91%E7%8E%AF%E5%A2%83/3.MySQL%20root%20%E5%AF%86%E7%A0%81%E9%87%8D%E7%BD%AE%E8%B8%A9%E5%9D%91/" title="MySQL root 密码重置踩坑"><div class="cover" style="background: var(--default-bg-color)"></div><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-09-06</div><div class="info-item-2">MySQL root 密码重置踩坑</div></div><div class="info-2"><div class="info-item-1">MySQL root 密码重置踩坑最近在 Windows 上安装 MySQL 9.7，MySQL Server 本身安装得很顺利： Text123MySQL Server 9.7.2Port: 3306Service: MySQL97  安装日志里也明确出现了： Text1ready for connections  说明数据库服务已经正常启动。 但真正登录时却一直报： Text12ERROR 1045 (28000): Access denied for user &#x27;root&#x27;@&#x27;localhost&#x27;(using password: YES)  一开始一直以为是 MySQL 服务、数据目录、权限或者认证方式出了问题。 最后发现，真正让我踩坑的是一个非常不起眼的东西：  *我的 root 密码末尾本身就包含一个 ASCII 单引号 &#39;。*  而单引号在 SQL 中又恰好用于表示字符串。  1. 最开始的现象使用 PowerShell 登录 MySQL： 1&amp; &quot;E:\Programs\MySQL\MySQL Ser...</div></div></div></a></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2024 - 2026 By mio</span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=5.7.0"></script><script src="/js/main.js?v=5.7.0"></script><div class="js-pjax"><script>(() => {
+  const changeScriptToMath = article => {
+    article.querySelectorAll('script[type^="math/tex"]').forEach(el => {
+      const display = /mode=display/.test(el.type)
+      const node = document.createElement(display ? 'div' : 'span')
+      node.textContent = display
+        ? `$$${el.textContent}$$`
+        : `$${el.textContent}$`
+      el.parentNode.replaceChild(node, el)
+    })
+  }
+
+  const loadMathjax = () => {
+    const article = document.getElementById('article-container')
+    if (!article || article.querySelector('.hbe-container')) return
+    changeScriptToMath(article)
+
+    if (!window.MathJax) {
+      window.MathJax = {
+        loader: {
+          load: [
+            // Four font extension packages (optional)
+            //- '[tex]/bbm',
+            //- '[tex]/bboldx',
+            //- '[tex]/dsfont',
+            '[tex]/mhchem',
+            'ui/lazy'
+          ],
+          paths: {
+            'mathjax-newcm': '[mathjax]/../@mathjax/mathjax-newcm-font',
+
+            //- // Four font extension packages (optional)
+            //- 'mathjax-bbm-extension': '[mathjax]/../@mathjax/mathjax-bbm-font-extension',
+            //- 'mathjax-bboldx-extension': '[mathjax]/../@mathjax/mathjax-bboldx-font-extension',
+            //- 'mathjax-dsfont-extension': '[mathjax]/../@mathjax/mathjax-dsfont-font-extension',
+            'mathjax-mhchem-extension': '[mathjax]/../@mathjax/mathjax-mhchem-font-extension'
+          }
+        },
+        output: {
+          font: 'mathjax-newcm',
+        },
+        tex: {
+          inlineMath: [['$', '$'], ['\\(', '\\)']],
+          tags: 'none',
+          packages: {
+            '[+]': [
+              'mhchem'
+            ]
+          }
+        },
+        chtml: {
+          scale: 1.1
+        },
+        options: {
+          lazyMargin: '200px',
+          enableMenu: true,
+          menuOptions: {
+            settings: {
+              enrich: false  // Turn off Braille and voice narration text automatic generation
+            }
+          },
+        }
+      }
+
+      const script = document.createElement('script')
+      script.src = 'https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-mml-chtml.min.js'
+      script.id = 'MathJax-script'
+      script.async = true
+      document.head.appendChild(script)
+    } else {
+      MathJax.typesetClear()
+      MathJax.typesetPromise([ article ])
+    }
+  }
+
+  btf.addGlobalFn('encrypt', loadMathjax, 'mathjax')
+  window.pjax ? loadMathjax() : window.addEventListener('load', loadMathjax)
+})()</script></div><script src="/js/random-home-bg.js?v=20260908-1"></script><script src="/js/tag-search.js?v=20260829-1"></script><script src="/js/mobile-menu.js?v=20260830-1"></script><script src="/js/background-view.js?v=20260908-1"></script><script src="/js/update-heatmap.js?v=20260901-1"></script><script src="/js/category-view.js?v=20260902-1"></script><script src="/js/glass-select.js?v=20260902-1"></script><script src="/js/nav-title-fit.js?v=20260902-2"></script><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索文章" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=5.7.0"></script></div></div></body></html>
